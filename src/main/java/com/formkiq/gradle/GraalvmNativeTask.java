@@ -37,16 +37,17 @@ import javax.inject.Inject;
 import org.gradle.api.DefaultTask;
 import org.gradle.api.file.ConfigurableFileCollection;
 import org.gradle.api.file.DirectoryProperty;
+import org.gradle.api.file.RegularFileProperty;
 import org.gradle.api.provider.Property;
 import org.gradle.api.resources.ResourceException;
 import org.gradle.api.tasks.CacheableTask;
 import org.gradle.api.tasks.Classpath;
 import org.gradle.api.tasks.Input;
+import org.gradle.api.tasks.InputFile;
 import org.gradle.api.tasks.InputFiles;
 import org.gradle.api.tasks.OutputDirectory;
 import org.gradle.api.tasks.PathSensitive;
 import org.gradle.api.tasks.PathSensitivity;
-import org.gradle.api.tasks.SkipWhenEmpty;
 import org.gradle.api.tasks.TaskAction;
 import org.gradle.process.ExecOperations;
 
@@ -55,14 +56,14 @@ import org.gradle.process.ExecOperations;
 public abstract class GraalvmNativeTask extends DefaultTask {
 
   /**
-   * Java + resources that influence the native image.
+   * Dockerfile contents that influence the native image, independent of checkout location.
    *
-   * @return ConfigurableFileCollection
+   * @return RegularFileProperty
    */
-  @InputFiles
-  @SkipWhenEmpty
-  @PathSensitive(PathSensitivity.RELATIVE)
-  public abstract ConfigurableFileCollection getSources();
+  @InputFile
+  @org.gradle.api.tasks.Optional
+  @PathSensitive(PathSensitivity.NONE)
+  public abstract RegularFileProperty getDockerFile();
 
   /**
    * Runtime classpath (jars/classes/resources) for native-image.
@@ -103,7 +104,6 @@ public abstract class GraalvmNativeTask extends DefaultTask {
     StringBuilder sb = new StringBuilder();
     appendFingerprint(sb, "addClasspath", this.extension.getAddClasspath());
     appendFingerprint(sb, "buildOptions", this.extension.getBuildOptions());
-    appendFingerprint(sb, "dockerFile", this.extension.getDockerFile());
     appendFingerprint(sb, "dockerImage", this.extension.getDockerImage());
     appendFingerprint(sb, "features", this.extension.getFeatures());
     appendFingerprint(sb, "imageFile", this.extension.getImageFile());
@@ -181,9 +181,8 @@ public abstract class GraalvmNativeTask extends DefaultTask {
   public void createImage() {
 
     String mainClassName = this.extension.getMainClassName().getOrNull();
-    String dockerFile = this.extension.getDockerFile();
     boolean hasMainClass = mainClassName != null && !mainClassName.isBlank();
-    boolean hasDockerFile = dockerFile != null && !dockerFile.isBlank();
+    boolean hasDockerFile = getDockerFile().isPresent();
 
     if (hasMainClass || hasDockerFile) {
       try {
@@ -245,13 +244,14 @@ public abstract class GraalvmNativeTask extends DefaultTask {
       throw new ResourceException("Docker is not running");
     }
 
-    String dockerfileContent = Files.readString(Path.of(this.extension.getDockerFile()));
-    getLogger().info("Building Dockerfile: " + this.extension.getDockerFile());
+    Path dockerfile = getDockerFile().get().getAsFile().toPath();
+    String dockerfileContent = Files.readString(dockerfile);
+    getLogger().info("Building Dockerfile: " + dockerfile);
 
     service.removeDockerImage(this.extension.getOutputImageTag());
 
     Path buildDir = getBuildDirectoryAsPath();
-    Path contextDir = Path.of(this.extension.getDockerFile()).getParent();
+    Path contextDir = dockerfile.getParent();
     contextDir = contextDir != null ? contextDir : Path.of(".");
     service.buildDockerImage(buildDir, this.extension.getOutputImageTag(), dockerfileContent,
         contextDir);

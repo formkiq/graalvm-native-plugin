@@ -11,7 +11,7 @@ plugins {
 }
 
 group   'com.formkiq.gradle'
-version '1.7.7'
+version '1.7.8'
 
 dependencyCheck {
     formats = ['HTML', 'JSON', 'SARIF']

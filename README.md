@@ -73,6 +73,31 @@ More configuration options can be found [here](https://github.com/formkiq/graalv
 1. Run the Gradle task `graalvmNativeImage`
 2. The native image can be located at `<buildDir>/graalvm`
 
+### Cache native build outputs
+
+Enable Gradle's build cache with `org.gradle.caching=true` or `--build-cache`.
+The native task fingerprints the compiled runtime classpath, resources, build
+options, and optional Dockerfile contents. Source-only edits that leave the
+compiled inputs unchanged can reuse the previous output. The Dockerfile's
+absolute checkout location does not affect the cache key.
+
+Use a full patch-version tag, such as `25.0.2`, for `dockerImage` and Dockerfile
+base images so explicit compiler-version changes invalidate the cache. Version
+tags can be republished and do not guarantee identical image contents.
+For custom Dockerfiles or external configuration, declare
+any additional files consumed outside the runtime classpath as task inputs:
+
+```groovy
+tasks.named('graalvmNativeImage') {
+    inputs.files(fileTree('native-support'))
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+}
+```
+
+GitHub Actions can preserve Gradle's local build cache with
+`gradle/actions/setup-gradle`. Cache hits restore completed outputs; changes to
+compiled inputs still require a full native-image compilation.
+
 ## Sample project
 [samples](https://github.com/formkiq/graalvm-native-plugin/tree/master/samples) contains various samples that demonstrate the basic usage of this Gradle plugin.
 
