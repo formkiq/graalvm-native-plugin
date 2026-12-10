@@ -43,6 +43,10 @@ public class GraalvmNativePlugin implements Plugin<Project> {
           task.usesService(svc);
           task.getBuildDirectory().set(project.getLayout().getBuildDirectory().dir("graalvm"));
           task.getProjectName().set(project.getName());
+          task.getDockerFile().fileProvider(project.provider(() -> {
+            String dockerFile = ext.getDockerFile();
+            return dockerFile == null || dockerFile.isBlank() ? null : project.file(dockerFile);
+          }));
 
           // ✅ Opt-in: task will only run if configured
           task.onlyIf(t -> {
@@ -58,7 +62,6 @@ public class GraalvmNativePlugin implements Plugin<Project> {
       SourceSet main = sourceSets.getByName(SourceSet.MAIN_SOURCE_SET_NAME);
 
       nativeImage.configure(t -> {
-        t.getSources().from(main.getAllSource());
         t.getRuntimeClasspath().from(main.getRuntimeClasspath());
         t.dependsOn(project.getTasks().named(JavaPlugin.JAR_TASK_NAME));
         t.dependsOn(project.getTasks().named(JavaPlugin.TEST_TASK_NAME));
